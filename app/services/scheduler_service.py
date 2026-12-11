@@ -1,14 +1,22 @@
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from app.database import SessionLocal
-from app.services.report_service import ReportService
-from app.services.email_service import EmailService
-from app.services.ai_service import AIService
-from app.models import Product
-from app.config import settings
 import logging
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+from app.config import settings
+from app.database import SessionLocal
+from app.models import Product
+from app.services.ai_service import AIService
+from app.services.email_service import EmailService
+from app.services.report_service import ReportService
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+COBERTURA_MINIMA_DIAS = 3  # alertar solo si el stock cubre menos de estos días
+JOB_ID = "daily_report_job"
+
+_scheduler = None
+
 
 async def scheduled_report_job():
     logger.info("🤖 Robot: Iniciando tarea programada...")
@@ -20,52 +28,72 @@ async def scheduled_report_job():
         ai_service = AIService()
         products = db.query(Product).all()
 
-        alert_msg = ""
+        alertas = []
         for p in products:
             analysis = ai_service.predict_next_month_demand(db, p.id)
-            if analysis and analysis["recommendation"] > 0:
-                alert_msg += f"- ⚠️ {analysis['product_name']}: Stock actual ({analysis['current_stock']}). " \
-                             f"Demanda prevista: {analysis['forecast_30d']} uds. " \
-                             f"Se recomienda comprar {analysis['recommendation']} uds.\n"
-        
-        body = "Hola, \n\nAdjunto encontrarás el reporte empresarial generado automáticamente por la suite.\n\n"
+            if not analysis or analysis["recommendation"] <= 0:
+                continue
+            ventas_dia = analysis["forecast_30d"] / 30
+            dias = analysis["current_stock"] / ventas_dia if ventas_dia > 0 else float("inf")
+            if dias < COBERTURA_MINIMA_DIAS:
+                alertas.append((dias, analysis))
 
-        if alert_msg:
+        alertas.sort(key=lambda a: a[0])  # más urgentes primero
+
+        body = "Hola,\n\nAdjunto encontrarás el reporte empresarial generado automáticamente por la suite.\n\n"
+
+        if alertas:
             body += "🚨 ALERTAS DE STOCK PREDICTIVAS (IA):\n"
-            body += "Basado en las tendencias de ventas, la IA recomienda revisar el stock de los siguientes productos:\n\n"
-            body += alert_msg + "\n"
+            body += (f"Productos cuyo stock cubre menos de {COBERTURA_MINIMA_DIAS} días "
+                     "según la demanda prevista:\n\n")
+            for dias, a in alertas:
+                body += (f"- ⚠️ {a['product_name']}: stock actual {a['current_stock']} uds "
+                         f"(cubre ~{dias:.1f} días). "
+                         f"Demanda prevista a 30 días: {a['forecast_30d']} uds. "
+                         f"Se recomienda comprar {a['recommendation']} uds.\n")
+            body += "\n"
         else:
-            body += "✅ La IA indica que tienes stock suficiente para cubrir la demanda de los próximos 30 días.\n\n"
-            body += "Saludos,\nIntelliBusiness Suite."
-        
+            body += (f"✅ Ningún producto tiene menos de {COBERTURA_MINIMA_DIAS} días "
+                     "de cobertura de stock.\n\n")
+
+        body += "Saludos,\nIntelliBusiness Suite."
+
         if path:
             email_service = EmailService()
             await email_service.send_report_email(file_path=path, body=body)
             logger.info("📧 Robot: Reporte y alertas de IA enviados.")
-    
+
     except Exception as e:
         logger.error(f"❌ Robot: Error en la tarea: {e}")
     finally:
         db.close()
 
+
 def start_scheduler():
+    global _scheduler
     scheduler = AsyncIOScheduler()
-    
-    time_str = settings.report_schedule.strip() 
-    hour, minute = time_str.split(":")
+
+    hour, minute = settings.report_schedule.strip().split(":")
 
     scheduler.add_job(
         scheduled_report_job,
-        'cron',
+        "cron",
         hour=int(hour),
         minute=int(minute),
-        id="daily_report_job"
+        id=JOB_ID,
     )
 
     scheduler.start()
+    _scheduler = scheduler
     logger.info(f"🚀 Robot configurado para las {hour}:{minute} todos los días.")
     return scheduler
 
+
 def reload_scheduler(new_hour: str):
-    from apscheduler.schedulers.asyncio import AsyncIOScheduler
-    hour, minute = new_hour.split(":")
+    """Cambia la hora del reporte diario sin reiniciar la aplicación."""
+    if _scheduler is None:
+        logger.warning("El planificador no está iniciado; no se puede recargar.")
+        return
+    hour, minute = new_hour.strip().split(":")
+    _scheduler.reschedule_job(JOB_ID, trigger="cron", hour=int(hour), minute=int(minute))
+    logger.info(f"🔁 Robot reprogramado para las {hour}:{minute} todos los días.")
