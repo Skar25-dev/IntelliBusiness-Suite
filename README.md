@@ -1,30 +1,113 @@
-# IntelliBusiness Suite
+# 📊 IntelliBusiness Suite
 
-Herramienta de automatización e inteligencia de negocio: genera informes programados en Excel y PDF, los envía por correo y prevé la demanda con un modelo de aprendizaje automático para recomendar compras.
+![Python](https://img.shields.io/badge/python-3.12+-blue.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-05998b.svg)
+![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.4+-orange.svg)
 
-Integra y amplía dos proyectos anteriores: [BPAR System](https://github.com/Skar25-dev/business-process-automation-reports) (informes automáticos por correo) y [StockWise AI](https://github.com/Skar25-dev/StockWise-AI) (previsión de demanda y recomendación de compras).
+Ecosistema **full-stack** de inteligencia de negocio y automatización (BPA & BI). La Suite integra y amplía dos proyectos anteriores: [BPAR System](https://github.com/Skar25-dev/business-process-automation-reports) (informes automáticos por correo) y [StockWise AI](https://github.com/Skar25-dev/StockWise-AI) (previsión de demanda y recomendación de compras).
 
-## Datos de demostración
+> **Datos de demostración.** Todos los datos son **generados** con `seed_suite.py`; no son ventas reales.
+> El modelo demuestra el sistema completo (datos, modelo, API, panel y alertas), pero su error sobre estos
+> datos **no es una medida de rendimiento real**.
 
-Todos los datos son **generados** con `seed_suite.py`; no son ventas reales. El modelo de previsión demuestra el sistema completo (datos, modelo, API y panel), pero su error sobre estos datos **no es una medida de rendimiento real**.
+---
 
-## Funcionalidades
+## 🚀 Propuesta de valor
 
-- Informes en Excel (`.xlsx`) y PDF, generados y enviados por correo de forma programada.
-- Modelo Random Forest de previsión de demanda, con horizontes de 24 horas y 30 días.
-- Panel con Chart.js para consultar las previsiones.
-- Asistente de compras con stock de seguridad: sugerencias de reposición y alertas de rotura de stock.
-- Panel de configuración web: destinatarios, horarios, márgenes de stock y columnas de datos.
+1. **Automatiza el presente:** genera y distribuye informes sin intervención humana.
+2. **Predice el futuro:** usa aprendizaje automático para proyectar la demanda del próximo mes.
+3. **Sugiere acciones:** propone cantidades de compra a partir de la demanda prevista y un margen de seguridad.
 
-## Tecnologías
+---
+
+## ✨ Funcionalidades
+
+✅ **Automatización híbrida:** planificador que envía a diario un correo con el informe adjunto y alertas predictivas.  
+✅ **Alertas por días de cobertura:** avisa solo de los productos cuyo stock cubre menos de 3 días de demanda prevista, ordenados por urgencia.  
+✅ **Modelo predictivo:** Random Forest con variables de calendario y retardos de ventas (error medio de ~1,5 unidades sobre los datos de demostración generados).  
+✅ **Dashboard:** Chart.js con horizontes de predicción de 24 horas y 30 días.  
+✅ **Asistente de compras:** stock de seguridad, sugerencias de reposición y estados de stock (crítico, bajo, óptimo).  
+✅ **Informes multiformato:** Excel (`.xlsx`) y PDF.  
+✅ **Configuración sin código:** panel web para destinatarios, horarios, márgenes de stock y columnas de datos.
+
+---
+
+## 📸 Capturas
+
+### Inicio
+![Inicio](docs/screenshots/dashboard_suite.png)
+
+### Reportes
+![Reportes](docs/screenshots/reports.png)
+
+### Predicciones y asistente de compras
+![Predicciones](docs/screenshots/inventory_logic.png)
+
+### Ajustes
+![Ajustes](docs/screenshots/ajustes.png)
+
+### Correo con alertas de la IA
+![Correo](docs/screenshots/email_received.png)
+
+---
+
+## 🏗️ Arquitectura
+
+```text
+[ Usuario ] <───► [ Dashboard Web ] ◄───► [ Panel de Control ]
+                           │                      │
+                           ▼                      ▼
+[ FastAPI ] ◄───► [ Background Tasks ] ◄───► [ settings.json ]
+      │                    │                      │
+      ▼                    ▼                      ▼
+[ SQL DB ] ───► [ Pandas & ML Engine ] ───► [ PDF/Excel ] ───► [ Email SMTP ]
+```
+
+## 📂 Estructura del proyecto
+
+```text
+├── app/
+│   ├── ai/                 # Modelos y lógica de Machine Learning
+│   │   ├── trainer.py            # Entrenamiento y evaluación
+│   │   ├── predictor.py          # Motor de inferencia recursiva
+│   │   └── model_store/          # Modelos serializados (.pkl)
+│   ├── services/           # Lógica de negocio
+│   │   ├── report_service.py     # Informes dinámicos
+│   │   ├── ai_service.py         # Análisis de stock y predicción
+│   │   ├── email_service.py      # Envío SMTP asíncrono
+│   │   └── scheduler_service.py  # Tareas programadas y alertas
+│   ├── utils/              # Generadores de Excel/PDF
+│   ├── templates/          # Vistas Jinja2
+│   ├── static/             # CSS
+│   ├── main.py             # Punto de entrada
+│   ├── models.py           # Esquema relacional
+│   └── config.py           # Configuración (Pydantic)
+├── config/                 # Ajustes persistentes del usuario
+├── data/                   # Base de datos SQLite local (se crea sola, no se versiona)
+├── reports/                # Historial de archivos generados
+├── tests/                  # Tests automatizados (pytest)
+├── scripts/manual_checks/  # Comprobaciones manuales (envían email, usan la BD real...)
+├── docs/                   # Capturas
+├── .github/workflows/      # CI: tests + build de la imagen Docker
+├── Dockerfile
+├── docker-compose.yml      # App + PostgreSQL
+├── .env.example            # Plantilla de secretos
+├── seed_suite.py           # Datos de demo (¡borra los datos existentes!)
+├── run.sh                  # Arranque rápido
+├── requirements.txt
+└── requirements-dev.txt    # pytest, httpx
+```
+
+## 🛠️ Tecnologías
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy
-- **Datos y ML:** Pandas, NumPy, scikit-learn, Joblib
-- **Frontend:** Jinja2, Bootstrap 5, Chart.js
+- **IA/ML:** scikit-learn (Random Forest), Pandas, NumPy, Joblib
+- **Frontend:** Jinja2, Bootstrap 5, Chart.js, JavaScript (Fetch API)
 - **Automatización:** APScheduler, FastAPI-Mail
-- **Informes:** Openpyxl, ReportLab
+- **Informes:** Openpyxl (Excel), ReportLab (PDF)
+- **Infraestructura:** Docker, PostgreSQL, GitHub Actions
 
-## Instalación
+## ⚙️ Instalación y puesta en marcha
 
 ```bash
 git clone https://github.com/Skar25-dev/IntelliBusiness-Suite.git
@@ -34,58 +117,45 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Crea un archivo `.env` en la raíz con las credenciales de correo (SMTP) y, si procede, de la base de datos:
+Configuración de secretos: copia `.env.example` a `.env` y rellena las credenciales SMTP y de base de datos.
 
-<!-- VERIFICAR: sustituye por los nombres reales de variables de app/config.py -->
-```
-MAIL_USERNAME=tu_correo@ejemplo.com
-MAIL_PASSWORD=tu_contraseña_o_clave_de_aplicación
-MAIL_FROM=tu_correo@ejemplo.com
-MAIL_SERVER=smtp.ejemplo.com
-MAIL_PORT=587
-```
-
-Genera los datos de demostración y entrena el modelo:
+Datos de demostración y modelo:
 
 ```bash
-python seed_suite.py
-python app/ai/trainer.py
+python seed_suite.py          # genera datos de demo (borra los existentes)
+python -m app.ai.trainer      # entrena el modelo
 ```
 
-Arranca la aplicación:
+Arranque:
 
 ```bash
 ./run.sh
 ```
 
-<!-- VERIFICAR: puerto real de run.sh -->
-Abre http://localhost:8000.
+La aplicación queda en http://localhost:8000.
 
-## Pruebas
+### 🐳 Con Docker (app + PostgreSQL)
 
 ```bash
-pytest
+cp .env.example .env          # rellena POSTGRES_PASSWORD (y los datos SMTP para enviar emails)
+docker compose up --build
+
+# Primera vez: datos de demo + entrenar el modelo (el seed BORRA los datos existentes)
+docker compose exec app python seed_suite.py
+docker compose exec app python -m app.ai.trainer
 ```
 
-## Estructura
+La app queda en http://localhost:8000. Las tablas se crean al arrancar. Dentro de Docker, `DB_TYPE=postgresql` y `POSTGRES_HOST=db` tienen prioridad sobre `config/settings.json`. Hasta que entrenes el modelo, la página de predicciones responde con un aviso (HTTP 503) en lugar de romper la app.
 
-```
-app/
-  ai/          entrenamiento, predicción y modelos guardados
-  services/    informes, análisis con IA, correo y planificador
-  utils/       generadores de Excel y PDF
-  templates/   vistas Jinja2
-  static/      estilos
-  main.py, models.py, config.py
-config/        ajustes persistentes del usuario
-seed_suite.py  genera datos de demostración
-run.sh         arranca la aplicación
+### 🧪 Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
-## Capturas
+Los tests usan SQLite en memoria y entrenan un modelo pequeño en una carpeta temporal, así que no tocan tus datos, tu modelo real ni envían correos. GitHub Actions los ejecuta en cada push y pull request.
 
-![Inicio](docs/screenshots/dashboard_suite.png)
-![Reportes](docs/screenshots/reports.png)
-![Predicciones y asistente de compras](docs/screenshots/inventory_logic.png)
-![Ajustes](docs/screenshots/ajustes.png)
-![Correo con alertas de la IA](docs/screenshots/email_received.png)
+---
+
+Desarrollado por Daniel Sánchez Daneri.
